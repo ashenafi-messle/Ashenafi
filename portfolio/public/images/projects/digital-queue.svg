@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#171513"/>
+      <stop offset="60%" stop-color="#282320"/>
+      <stop offset="100%" stop-color="#433830"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg)"/>
+  <!-- Desktop app window -->
+  <rect x="48" y="42" width="704" height="416" rx="16" fill="#FFF8ED"/>
+  <rect x="48" y="42" width="704" height="38" rx="16" fill="#171513"/>
+  <rect x="48" y="64" width="704" height="16" fill="#171513"/>
+  <text x="72" y="66" font-family="monospace" font-size="10" fill="#FFF8ED">Digital Queue Management System — JavaFX</text>
+  <circle cx="724" cy="61" r="5" fill="#F15A24"/>
+  <circle cx="704" cy="61" r="5" fill="#FF8950"/>
+  <circle cx="684" cy="61" r="5" fill="#5A524A"/>
+  <!-- Now Serving Big Card -->
+  <rect x="76" y="106" width="286" height="324" rx="16" fill="#171513"/>
+  <text x="102" y="142" font-family="monospace" font-size="9" fill="#FFD0A3" letter-spacing="1.4">NOW SERVING</text>
+  <text x="102" y="232" font-family="system-ui, sans-serif" font-size="68" font-weight="800" fill="#FFF8ED">A-042</text>
+  <rect x="102" y="256" width="128" height="30" rx="15" fill="#F15A24"/>
+  <text x="166" y="275" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#FFFFFF">Counter 02</text>
+  <line x1="102" y1="316" x2="336" y2="316" stroke="#302A26"/>
+  <rect x="102" y="340" width="110" height="40" rx="10" fill="#2A2420"/>
+  <text x="157" y="365" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="600" fill="#FFF8ED">Call Next</text>
+  <rect x="226" y="340" width="110" height="40" rx="10" fill="#F15A24"/>
+  <text x="281" y="365" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="600" fill="#FFFFFF">New Ticket</text>
+  <!-- Right counters & queue list -->
+  <rect x="386" y="106" width="162" height="104" rx="14" fill="#FFFFFF" stroke="#ECE2D5"/>
+  <text x="406" y="136" font-family="monospace" font-size="9" fill="#777067">COUNTER 01</text>
+  <text x="406" y="176" font-family="system-ui, sans-serif" font-size="28" font-weight="800" fill="#171513">A-039</text>
+  <rect x="562" y="106" width="162" height="104" rx="14" fill="#FFFFFF" stroke="#ECE2D5"/>
+  <text x="582" y="136" font-family="monospace" font-size="9" fill="#777067">COUNTER 03</text>
+  <text x="582" y="176" font-family="system-ui, sans-serif" font-size="28" font-weight="800" fill="#C8340D">A-041</text>
+  <!-- Waiting queue -->
+  <rect x="386" y="230" width="338" height="200" rx="14" fill="#FFFFFF" stroke="#ECE2D5"/>
+  <text x="408" y="262" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#171513">Waiting Queue</text>
+  <rect x="408" y="280" width="294" height="36" rx="8" fill="#F5EEE3"/>
+  <text x="424" y="303" font-family="monospace" font-size="11" font-weight="600" fill="#171513">A-043</text>
+  <text x="684" y="303" text-anchor="end" font-family="monospace" font-size="9" fill="#777067">NEXT UP</text>
+  <rect x="408" y="326" width="294" height="36" rx="8" fill="#FFF8ED" stroke="#ECE2D5"/>
+  <text x="424" y="349" font-family="monospace" font-size="11" font-weight="600" fill="#171513">A-044</text>
+  <text x="684" y="349" text-anchor="end" font-family="monospace" font-size="9" fill="#777067">WAITING</text>
+  <rect x="408" y="372" width="294" height="36" rx="8" fill="#FFF8ED" stroke="#ECE2D5"/>
+  <text x="424" y="395" font-family="monospace" font-size="11" font-weight="600" fill="#171513">A-045</text>
+  <text x="684" y="395" text-anchor="end" font-family="monospace" font-size="9" fill="#777067">WAITING</text>
+</svg>

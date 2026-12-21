@@ -1,0 +1,35 @@
+{
+  "name": "ashenafi-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Two-application monorepo: Public Portfolio + Private Admin Knowledge Management Platform",
+  "workspaces": [
+    "portfolio",
+    "admin",
+    "shared"
+  ],
+  "scripts": {
+    "dev:portfolio": "npm --workspace=portfolio run dev",
+    "dev:admin": "npm --workspace=admin run dev",
+    "build:portfolio": "npm --workspace=portfolio run build",
+    "build:admin": "npm --workspace=admin run build",
+    "prisma:validate": "prisma validate --config=shared/prisma/prisma.config.ts",
+    "prisma:generate": "prisma generate --config=shared/prisma/prisma.config.ts",
+    "prisma:migrate": "prisma migrate dev --config=shared/prisma/prisma.config.ts",
+    "prisma:migrate:deploy": "prisma migrate deploy --config=shared/prisma/prisma.config.ts",
+    "db:health": "node shared/scripts/db-health.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "^3.12.0",
+    "@prisma/adapter-pg": "^7.0.0",
+    "@prisma/client": "^7.0.0",
+    "dotenv": "^16.4.7",
+    "mammoth": "^1.13.1",
+    "pdf-parse": "^2.4.5",
+    "pg": "^8.13.1",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "prisma": "^7.0.0"
+  }
+}

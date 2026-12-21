@@ -1,0 +1,20 @@
+{
+  "name": "@ashenafi/shared",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./db": "./db/index.js",
+    "./ai": "./ai/index.js",
+    "./ai/embedding-provider": "./ai/embedding-provider.js",
+    "./knowledge": "./knowledge/index.js",
+    "./documents/categories": "./documents/categories.js",
+    "./documents/pipeline": "./documents/pipeline.js",
+    "./security/admin-auth": "./security/admin-auth.js",
+    "./security/rate-limit": "./security/rate-limit.js",
+    "./security/validation": "./security/validation.js",
+    "./utils/errors": "./utils/errors.js",
+    "./utils/response": "./utils/response.js"
+  },
+  "description": "Shared database, Prisma 7, Groq AI, RAG, knowledge services, document pipeline, and security modules."
+}

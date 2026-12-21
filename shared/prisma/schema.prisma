@@ -1,0 +1,140 @@
+// Centralized Prisma 7 Schema for Portfolio + Admin Knowledge Platform
+// Database: PostgreSQL (Neon recommended) with pgvector extension
+// Connection URL is configured in shared/prisma/prisma.config.ts
+
+generator client {
+  provider        = "prisma-client-js"
+  output          = "../generated/prisma"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [vector]
+}
+
+enum ProcessingStatus {
+  UPLOADED
+  PROCESSING
+  NEEDS_REVIEW
+  APPROVED
+  PUBLISHED
+  FAILED
+  ARCHIVED
+}
+
+enum KnowledgeSourceType {
+  FILE
+  MANUAL
+}
+
+model KnowledgeCategory {
+  id          String              @id @default(cuid())
+  slug        String              @unique
+  name        String              @unique
+  description String?
+  documents   KnowledgeDocument[]
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+}
+
+model KnowledgeTag {
+  id        String        @id @default(cuid())
+  slug      String        @unique
+  name      String        @unique
+  documents DocumentTag[]
+  createdAt DateTime      @default(now())
+}
+
+model KnowledgeDocument {
+  id               String                  @id @default(cuid())
+  title            String
+  description      String?
+  sourceType       KnowledgeSourceType     @default(FILE)
+  sourceReference  String?
+  fileName         String?
+  mimeType         String?
+  fileSize         Int?
+  fileHash         String?
+  storageUrl       String?
+  storagePublicId  String?
+  extractedText    String?                 @db.Text
+  processingError  String?
+  status           ProcessingStatus        @default(UPLOADED)
+  isPublished      Boolean                 @default(false)
+  version          Int                     @default(1)
+  categoryId       String?
+  category         KnowledgeCategory?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  tags             DocumentTag[]
+  chunks           KnowledgeChunk[]
+  jobs             DocumentProcessingJob[]
+  publishedAt      DateTime?
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  @@index([status])
+  @@index([sourceType])
+  @@index([isPublished])
+  @@index([categoryId])
+}
+
+model DocumentTag {
+  documentId String
+  tagId      String
+  document   KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  tag        KnowledgeTag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([documentId, tagId])
+}
+
+model KnowledgeChunk {
+  id         String                        @id @default(cuid())
+  documentId String
+  document   KnowledgeDocument             @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  chunkIndex Int
+  heading    String?
+  content    String                        @db.Text
+  tokenCount Int?
+  // pgvector column (1536 dims). Insert/search via parameterized raw SQL.
+  embedding  Unsupported("vector(1536)")?
+  metadata   Json?
+  createdAt  DateTime                      @default(now())
+
+  @@index([documentId, chunkIndex])
+}
+
+model DocumentProcessingJob {
+  id          String            @id @default(cuid())
+  documentId  String
+  document    KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  stage       String
+  status      String
+  attempts    Int               @default(0)
+  error       String?
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime          @default(now())
+
+  @@index([documentId, status])
+}
+
+model AdminSession {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+model KnowledgeActivityLog {
+  id         String   @id @default(cuid())
+  action     String
+  entityType String
+  entityId   String?
+  summary    String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+}

@@ -1,0 +1,17 @@
+export const DEFAULT_CATEGORIES = [
+  { slug: "personal-profile", name: "Personal Profile", description: "Core identity and professional overview." },
+  { slug: "biography", name: "Biography", description: "Narrative background and personal story." },
+  { slug: "education", name: "Education", description: "Degrees, institutions, and coursework." },
+  { slug: "career-journey", name: "Career Journey", description: "Timeline and milestones." },
+  { slug: "professional-experience", name: "Professional Experience", description: "Roles, responsibilities, and impact." },
+  { slug: "technical-skills", name: "Technical Skills", description: "Languages, frameworks, databases, and tools." },
+  { slug: "software-projects", name: "Software Projects", description: "Architectures, features, and outcomes." },
+  { slug: "achievements", name: "Achievements", description: "Awards, recognitions, and highlights." },
+  { slug: "certifications", name: "Certifications", description: "Verified courses and certificates." },
+  { slug: "services", name: "Services", description: "Engineering and consulting offerings." },
+  { slug: "collaboration", name: "Collaboration", description: "How teams and founders can work together." },
+  { slug: "hiring-information", name: "Hiring Information", description: "Availability, roles, and preferences." },
+  { slug: "contact-information", name: "Contact Information", description: "Public channels for reaching out." },
+  { slug: "faq", name: "Frequently Asked Questions", description: "Common visitor and recruiter questions." },
+  { slug: "other", name: "Other", description: "Additional supporting documents." },
+];
