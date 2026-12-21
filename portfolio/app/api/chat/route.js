@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { generateAssistantResponse } from "@shared/ai";
 import { checkRateLimit } from "@/lib/ai/rate-limit";
 
+export const runtime = "nodejs";
+
 const MAX_MESSAGE_LENGTH = 1500;
 const MAX_HISTORY_MESSAGES = 16;
 

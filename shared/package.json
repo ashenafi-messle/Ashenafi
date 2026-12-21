@@ -16,5 +16,17 @@
     "./utils/errors": "./utils/errors.js",
     "./utils/response": "./utils/response.js"
   },
+  "dependencies": {
+    "@google/genai": "^3.12.0",
+    "@prisma/adapter-pg": "^7.0.0",
+    "@prisma/client": "^7.0.0",
+    "dotenv": "^16.4.7",
+    "mammoth": "^1.13.1",
+    "pdf-parse": "^2.4.5",
+    "pg": "^8.13.1",
+    "prisma": "^7.0.0",
+    "server-only": "^0.0.1",
+    "zod": "^3.24.1"
+  },
   "description": "Shared database, Prisma 7, Groq AI, RAG, knowledge services, document pipeline, and security modules."
 }
