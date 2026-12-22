@@ -44,20 +44,106 @@ function safeDiagnosticMessage(stage, cause) {
   return "Unexpected Portfolio AI request failure.";
 }
 
-function getMissingModule(cause) {
-  if (cause?.code !== "MODULE_NOT_FOUND" || typeof cause.message !== "string") {
-    return null;
+function getErrorChain(error) {
+  const chain = [];
+  const seen = new Set();
+  let current = error;
+  while (current && !seen.has(current) && chain.length < 5) {
+    chain.push(current);
+    seen.add(current);
+    current = current.cause;
+  }
+  return chain;
+}
+
+function getMissingModule(errorChain) {
+  for (const error of errorChain) {
+    if (
+      !["MODULE_NOT_FOUND", "ERR_MODULE_NOT_FOUND"].includes(error?.code) ||
+      typeof error.message !== "string"
+    ) {
+      continue;
+    }
+
+    const specifier = error.message.match(
+      /Cannot find (?:module|package) ['"]([^'"]+)['"]/
+    )?.[1];
+    const isRelativeSpecifier =
+      typeof specifier === "string" &&
+      /^(?:\.{1,2}\/)[A-Za-z0-9._/-]+$/.test(specifier);
+    const isPackageSpecifier =
+      typeof specifier === "string" &&
+      /^(?:@[A-Za-z0-9._-]+\/)?[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/.test(
+        specifier
+      );
+    if (isRelativeSpecifier || isPackageSpecifier) {
+      return specifier;
+    }
+  }
+  return null;
+}
+
+function safeModulePath(value) {
+  if (typeof value !== "string") return null;
+  const normalized = value.replace(/\\/g, "/").replace(/^file:\/+/, "");
+  const packageIndex = normalized.lastIndexOf("/node_modules/");
+  if (packageIndex >= 0) {
+    const modulePath = normalized.slice(packageIndex + 1);
+    return /^node_modules\/[A-Za-z0-9@._/-]+$/.test(modulePath)
+      ? modulePath
+      : null;
   }
 
-  const missingModule = cause.message.match(/Cannot find module ['"]([^'"]+)['"]/)?.[1];
-  if (
-    !missingModule ||
-    !/^(?:\.{1,2}\/)?[A-Za-z0-9@._/-]{1,160}$/.test(missingModule)
-  ) {
-    return null;
+  const workspaceMatch = normalized.match(
+    /\/(shared|portfolio|admin)\/([A-Za-z0-9._/-]+?)(?::\d+(?::\d+)?)?$/
+  );
+  if (workspaceMatch) {
+    return `${workspaceMatch[1]}/${workspaceMatch[2]}`;
   }
 
-  return missingModule;
+  const relativePath = normalized.replace(/:\d+(?::\d+)?$/, "");
+  return /^(?:\.{1,2}\/)[A-Za-z0-9._/-]+$/.test(relativePath)
+    ? relativePath
+    : null;
+}
+
+function getSafeStack(error, missingModule) {
+  if (typeof error?.stack !== "string") return null;
+  const safeLines = [
+    `${error.name || "Error"}: ${
+      missingModule ? `Cannot find module '${missingModule}'.` : "Database initialization failed."
+    }`,
+  ];
+
+  for (const line of error.stack.split(/\r?\n/).slice(1, 8)) {
+    const pathMatches = line.match(
+      /(?:file:\/\/)?(?:[A-Za-z]:)?[\\/][^\s)]+/g
+    );
+    if (!pathMatches?.length) continue;
+
+    let safeLine = line;
+    let hasSafePath = false;
+    for (const pathMatch of pathMatches) {
+      const safePath = safeModulePath(pathMatch);
+      if (safePath) {
+        safeLine = safeLine.replace(pathMatch, safePath);
+        hasSafePath = true;
+      } else {
+        safeLine = safeLine.replace(pathMatch, "<runtime>");
+      }
+    }
+    if (hasSafePath) safeLines.push(safeLine);
+  }
+
+  return safeLines;
+}
+
+function getSafeErrorMessage(error) {
+  if (!error) return null;
+  const missingModule = getMissingModule(getErrorChain(error));
+  return missingModule
+    ? `Cannot find module '${missingModule}'.`
+    : "Database initialization failed.";
 }
 
 export function reportAIStageFailure(stage, error, { requestId, status } = {}) {
@@ -71,20 +157,43 @@ export function reportAIStageFailure(stage, error, { requestId, status } = {}) {
 
   if (!stageError.diagnosticLogged) {
     const cause = stageError.cause || error;
+    const errorChain = getErrorChain(cause);
+    const rootCause = errorChain[errorChain.length - 1] || cause;
+    const missingModule = getMissingModule(errorChain);
+    const reportedError =
+      errorChain.find((item) =>
+        ["MODULE_NOT_FOUND", "ERR_MODULE_NOT_FOUND"].includes(item?.code)
+      ) || rootCause;
     console.error(
       JSON.stringify({
         event: "portfolio_ai_stage_failure",
         stage: stageError.stage,
         requestId: requestId || null,
-        errorName: cause?.name || "Error",
-        message: safeDiagnosticMessage(stageError.stage, cause),
+        errorName: reportedError?.name || cause?.name || "Error",
+        message:
+          missingModule ||
+          ["MODULE_NOT_FOUND", "ERR_MODULE_NOT_FOUND"].includes(reportedError?.code)
+            ? `Cannot find module '${missingModule || "unidentified module"}'.`
+            : safeDiagnosticMessage(stageError.stage, reportedError),
         errorCode:
-          typeof cause?.code === "string" &&
-          /^[A-Z0-9_]{1,32}$/i.test(cause.code)
-            ? cause.code
+          typeof reportedError?.code === "string" &&
+          /^[A-Z0-9_]{1,32}$/i.test(reportedError.code)
+            ? reportedError.code
             : null,
-        missingModule: getMissingModule(cause),
-        providerStatus: Number.isInteger(cause?.status) ? cause.status : null,
+        missingModule,
+        requireStack: Array.isArray(reportedError?.requireStack)
+          ? reportedError.requireStack.map(safeModulePath).filter(Boolean)
+          : null,
+        stack: getSafeStack(reportedError, missingModule),
+        cause: getSafeErrorMessage(reportedError?.cause),
+        causeCode:
+          typeof reportedError?.cause?.code === "string" &&
+          /^[A-Z0-9_]{1,32}$/i.test(reportedError.cause.code)
+            ? reportedError.cause.code
+            : null,
+        providerStatus: Number.isInteger(reportedError?.status)
+          ? reportedError.status
+          : null,
         httpStatus: stageError.status,
       })
     );

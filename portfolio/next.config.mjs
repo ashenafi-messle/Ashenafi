@@ -7,7 +7,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const nextConfig = {
   outputFileTracingRoot: path.resolve(__dirname, ".."),
   outputFileTracingIncludes: {
-    "/api/chat": ["../shared/generated/prisma/**/*"],
+    "/api/chat": [
+      "../shared/generated/prisma/**/*",
+      "../node_modules/@prisma/client-runtime-utils/**/*",
+    ],
   },
   outputFileTracingExcludes: {
     "/api/chat": ["../.env"],
