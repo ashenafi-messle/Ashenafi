@@ -2,17 +2,20 @@ import { retrieveKnowledge } from "./retrieval.js";
 import { buildSystemPrompt } from "./system-prompt.js";
 import { createGroqChatCompletion } from "./groq-client.js";
 import { formatSources } from "./citations.js";
+import { reportAIStageFailure } from "./diagnostics.js";
 
 export async function generateAssistantResponse({
   message,
   history = [],
   includeUnpublished = false,
   limit = 6,
+  requestId,
 }) {
   const startedAt = Date.now();
   const retrieval = await retrieveKnowledge(message, {
     includeUnpublished,
     limit,
+    requestId,
   });
 
   const systemPrompt = buildSystemPrompt({
@@ -21,10 +24,16 @@ export async function generateAssistantResponse({
     mode: includeUnpublished ? "admin_preview" : "public",
   });
 
-  const { reply, model } = await createGroqChatCompletion({
-    systemPrompt,
-    messages: [...history, { role: "user", content: message }],
-  });
+  let completion;
+  try {
+    completion = await createGroqChatCompletion({
+      systemPrompt,
+      messages: [...history, { role: "user", content: message }],
+    });
+  } catch (error) {
+    throw reportAIStageFailure("GROQ_GENERATION", error, { requestId });
+  }
+  const { reply, model } = completion;
 
   return {
     reply,

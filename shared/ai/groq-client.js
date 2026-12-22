@@ -36,9 +36,16 @@ export async function createGroqChatCompletion({ systemPrompt, messages }) {
       const err = new Error(
         res.status === 429
           ? "AI provider rate limit reached. Please retry shortly."
-          : "AI provider returned an error."
+          : res.status === 401 || res.status === 403
+            ? "AI provider authentication failed."
+            : "AI provider returned an error."
       );
-      err.status = res.status === 429 ? 429 : 502;
+      err.status =
+        res.status === 429
+          ? 429
+          : res.status === 401 || res.status === 403
+            ? 503
+            : 502;
       throw err;
     }
 
@@ -50,6 +57,13 @@ export async function createGroqChatCompletion({ systemPrompt, messages }) {
       throw err;
     }
     return { reply, model };
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      const timeoutError = new Error("AI provider request timed out.");
+      timeoutError.status = 504;
+      throw timeoutError;
+    }
+    throw error;
   } finally {
     clearTimeout(timeout);
   }

@@ -7,3 +7,4 @@ export { buildSystemPrompt } from "./system-prompt.js";
 export { processDocumentIngestion, runBackfill } from "./ingestion.js";
 export { chunkKnowledgeText, normalizeKnowledgeText } from "./chunking.js";
 export { formatSources } from "./citations.js";
+export { AIStageError, publicAIError, reportAIStageFailure } from "./diagnostics.js";

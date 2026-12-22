@@ -1,5 +1,6 @@
 import { getDb } from "../db/client.js";
 import { generateEmbedding } from "./embeddings.js";
+import { reportAIStageFailure } from "./diagnostics.js";
 
 /**
  * Retrieves relevant knowledge chunks from PostgreSQL (with pgvector when configured).
@@ -7,22 +8,38 @@ import { generateEmbedding } from "./embeddings.js";
  */
 export async function retrieveKnowledge(
   query,
-  { includeUnpublished = false, limit = Number(process.env.RAG_TOP_K || 5), threshold = Number(process.env.RAG_SIMILARITY_THRESHOLD || 0.60) } = {}
+  {
+    includeUnpublished = false,
+    limit = Number(process.env.RAG_TOP_K || 5),
+    threshold = Number(process.env.RAG_SIMILARITY_THRESHOLD || 0.60),
+    requestId,
+  } = {}
 ) {
-  const db = getDb();
-  if (!db) {
-    return {
-      chunks: [],
-      hasVerifiedKnowledge: false,
-      contextText: "DATABASE_NOT_CONFIGURED_YET",
-    };
+  let db;
+  try {
+    db = getDb();
+    if (!db) {
+      const error = new Error("DATABASE_URL is not configured.");
+      error.status = 503;
+      throw error;
+    }
+    await db.$connect();
+  } catch (error) {
+    throw reportAIStageFailure("DATABASE_CONNECTION", error, { requestId });
   }
 
-  // Attempt semantic pgvector search when embedding service is configured
-  const embedding = await generateEmbedding(query);
+  let embedding;
+  try {
+    embedding = await generateEmbedding(query);
+  } catch (error) {
+    throw reportAIStageFailure("EMBEDDING_GENERATION", error, { requestId });
+  }
+
   if (embedding) {
     const vectorLiteral = `[${embedding.join(",")}]`;
-    const rows = await db.$queryRaw`
+    let rows;
+    try {
+      rows = await db.$queryRaw`
       SELECT c.id, c."documentId", c.content, c.heading,
              d.title AS "documentTitle", d.status, d."isPublished",
              cat.name AS "categoryName",
@@ -39,7 +56,10 @@ export async function retrieveKnowledge(
         AND (1 - (c.embedding <=> ${vectorLiteral}::vector)) >= ${threshold}
       ORDER BY c.embedding <=> ${vectorLiteral}::vector
       LIMIT ${limit}
-    `;
+      `;
+    } catch (error) {
+      throw reportAIStageFailure("VECTOR_RETRIEVAL", error, { requestId });
+    }
 
     const chunks = Array.isArray(rows) ? rows : [];
     return {
