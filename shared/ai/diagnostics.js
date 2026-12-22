@@ -161,36 +161,57 @@ export function reportAIStageFailure(stage, error, { requestId, status } = {}) {
     const rootCause = errorChain[errorChain.length - 1] || cause;
     const missingModule = getMissingModule(errorChain);
     const reportedError =
+      errorChain.find((item) => getMissingModule([item])) ||
       errorChain.find((item) =>
         ["MODULE_NOT_FOUND", "ERR_MODULE_NOT_FOUND"].includes(item?.code)
       ) || rootCause;
+    const errorMessage =
+      missingModule ||
+      ["MODULE_NOT_FOUND", "ERR_MODULE_NOT_FOUND"].includes(reportedError?.code)
+        ? `Cannot find module '${missingModule || "unidentified module"}'.`
+        : safeDiagnosticMessage(stageError.stage, reportedError);
+    const requireStack = Array.isArray(reportedError?.requireStack)
+      ? reportedError.requireStack.map(safeModulePath).filter(Boolean)
+      : [];
+    const stack = getSafeStack(cause, missingModule);
+    const moduleStack =
+      reportedError === cause ? null : getSafeStack(reportedError, missingModule);
+    const causeMissingModule = getMissingModule(getErrorChain(cause?.cause));
+    const causeStack = getSafeStack(cause?.cause, causeMissingModule);
     console.error(
       JSON.stringify({
         event: "portfolio_ai_stage_failure",
         stage: stageError.stage,
         requestId: requestId || null,
         errorName: reportedError?.name || cause?.name || "Error",
-        message:
-          missingModule ||
-          ["MODULE_NOT_FOUND", "ERR_MODULE_NOT_FOUND"].includes(reportedError?.code)
-            ? `Cannot find module '${missingModule || "unidentified module"}'.`
-            : safeDiagnosticMessage(stageError.stage, reportedError),
+        message: errorMessage,
+        errorMessage,
         errorCode:
           typeof reportedError?.code === "string" &&
           /^[A-Z0-9_]{1,32}$/i.test(reportedError.code)
             ? reportedError.code
             : null,
         missingModule,
-        requireStack: Array.isArray(reportedError?.requireStack)
-          ? reportedError.requireStack.map(safeModulePath).filter(Boolean)
-          : null,
-        stack: getSafeStack(reportedError, missingModule),
-        cause: getSafeErrorMessage(reportedError?.cause),
+        requireStack: requireStack.length > 0 ? requireStack : null,
+        importContext:
+          requireStack.length > 0
+            ? requireStack.join(" <- ")
+            : moduleStack && moduleStack.length > 1
+              ? moduleStack.slice(1).join(" <- ")
+              : stack && stack.length > 1
+                ? stack.slice(1).join(" <- ")
+                : causeStack && causeStack.length > 1
+                  ? causeStack.slice(1).join(" <- ")
+                  : null,
+        stack,
+        moduleStack,
+        cause: getSafeErrorMessage(cause?.cause),
         causeCode:
-          typeof reportedError?.cause?.code === "string" &&
-          /^[A-Z0-9_]{1,32}$/i.test(reportedError.cause.code)
-            ? reportedError.cause.code
+          typeof cause?.cause?.code === "string" &&
+          /^[A-Z0-9_]{1,32}$/i.test(cause.cause.code)
+            ? cause.cause.code
             : null,
+        causeStack,
         providerStatus: Number.isInteger(reportedError?.status)
           ? reportedError.status
           : null,
