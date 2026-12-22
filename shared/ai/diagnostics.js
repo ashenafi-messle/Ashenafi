@@ -56,6 +56,43 @@ function getErrorChain(error) {
   return chain;
 }
 
+function sanitizeMissingModule(specifier) {
+  if (typeof specifier !== "string") return null;
+
+  const isRelativeSpecifier =
+    /^(?:\.{1,2}\/)[A-Za-z0-9._/-]+$/.test(specifier);
+  const isPackageSpecifier =
+    /^(?:@[A-Za-z0-9._-]+\/)?[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/.test(
+      specifier
+    );
+  if (isRelativeSpecifier || isPackageSpecifier) return specifier;
+
+  const normalized = specifier.replace(/\\/g, "/");
+  const nodeModulesIndex = normalized.lastIndexOf("/node_modules/");
+  if (nodeModulesIndex >= 0) {
+    const packagePath = normalized.slice(nodeModulesIndex + "/node_modules/".length);
+    return /^(?:@[A-Za-z0-9._-]+\/)?[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/.test(
+      packagePath
+    )
+      ? packagePath
+      : null;
+  }
+
+  const workspaceMatch = normalized.match(
+    /(?:^|\/)(shared|portfolio|admin)\/([A-Za-z0-9._/-]+)$/
+  );
+  if (workspaceMatch) {
+    const relativePath = `${workspaceMatch[1]}/${workspaceMatch[2]}`;
+    return relativePath
+      .split("/")
+      .every((part) => part !== "." && part !== "..")
+      ? relativePath
+      : null;
+  }
+
+  return null;
+}
+
 function getMissingModule(errorChain) {
   for (const error of errorChain) {
     if (
@@ -68,17 +105,8 @@ function getMissingModule(errorChain) {
     const specifier = error.message.match(
       /Cannot find (?:module|package) ['"]([^'"]+)['"]/
     )?.[1];
-    const isRelativeSpecifier =
-      typeof specifier === "string" &&
-      /^(?:\.{1,2}\/)[A-Za-z0-9._/-]+$/.test(specifier);
-    const isPackageSpecifier =
-      typeof specifier === "string" &&
-      /^(?:@[A-Za-z0-9._-]+\/)?[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/.test(
-        specifier
-      );
-    if (isRelativeSpecifier || isPackageSpecifier) {
-      return specifier;
-    }
+    const safeSpecifier = sanitizeMissingModule(specifier);
+    if (safeSpecifier) return safeSpecifier;
   }
   return null;
 }

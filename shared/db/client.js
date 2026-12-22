@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../generated/prisma/index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -30,8 +31,6 @@ export function getDb() {
   }
 
   if (!prismaInstance) {
-    const prismaPath = path.resolve(__dirname, "../generated/prisma/index.js");
-    const { PrismaClient } = require(prismaPath);
     const pool = new Pool({
       connectionString,
       ssl: connectionString.includes("sslmode=require")
