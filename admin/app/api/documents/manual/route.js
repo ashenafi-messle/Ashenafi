@@ -73,13 +73,26 @@ export async function POST(request) {
       })
       .catch(() => {});
 
+    let ingestionErrorMessage = null;
     try {
       await processDocumentIngestion(doc.id);
     } catch (ingestionError) {
-      console.error("[manual ingestion]", ingestionError?.message || "Ingestion failed.");
+      ingestionErrorMessage = ingestionError?.message || "Ingestion failed.";
+      console.error("[manual ingestion]", ingestionErrorMessage);
     }
 
-    return NextResponse.json({ document: doc }, { status: 201 });
+    const finalDoc = await db.knowledgeDocument.findUnique({
+      where: { id: doc.id },
+      include: { chunks: { select: { id: true, chunkIndex: true } } },
+    });
+
+    return NextResponse.json(
+      {
+        document: finalDoc || doc,
+        ingestionError: ingestionErrorMessage,
+      },
+      { status: 201 }
+    );
   } catch (err) {
     console.error("[POST /api/documents/manual]", err);
     return jsonError(err);

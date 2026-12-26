@@ -122,9 +122,15 @@ export default function UploadPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || "Submission failed.");
-      setManualStatus(
-        `Saved manual entry "${data.document?.title}" (${data.document?.status}).`
-      );
+      if (data.document?.status === "FAILED") {
+        setManualStatus(
+          `Saved "${data.document?.title}", but processing failed: ${data.ingestionError || data.document?.processingError || "Unknown error"}`
+        );
+      } else {
+        setManualStatus(
+          `Saved manual entry "${data.document?.title}" (${data.document?.status}).`
+        );
+      }
       if (!saveAsDraft) {
         setManualTitle("");
         setManualDescription("");

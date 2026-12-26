@@ -15,6 +15,9 @@ export async function processDocumentIngestion(documentId, { force = false } = {
   if (document.status === "ARCHIVED") {
     return { documentId, skipped: true, reason: "ARCHIVED" };
   }
+  if (document.status === "PROCESSING" && !force) {
+    return { documentId, skipped: true, reason: "ALREADY_PROCESSING" };
+  }
 
   const job = await db.documentProcessingJob.create({
     data: {
@@ -57,7 +60,10 @@ export async function processDocumentIngestion(documentId, { force = false } = {
       await tx.knowledgeDocument.update({
         where: { id: documentId },
         data: {
-          status: document.status === "UPLOADED" ? "NEEDS_REVIEW" : document.status,
+          status:
+            document.status === "APPROVED" || document.status === "PUBLISHED"
+              ? document.status
+              : "NEEDS_REVIEW",
           processingError: null,
         },
       });
