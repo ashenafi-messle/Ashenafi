@@ -57,23 +57,35 @@ async function requestGoogleEmbeddings(inputs, taskType, config) {
       if (status === 401 || status === 403) {
         throw new EmbeddingProviderError(
           "Gemini authentication failed. Verify GEMINI_API_KEY.",
-          503
+          503,
+          status
         );
       }
       if (status === 429) {
-        throw new EmbeddingProviderError("Gemini embedding rate limit reached.", 429);
+        throw new EmbeddingProviderError("Gemini embedding rate limit reached.", 429, status);
       }
       if (status >= 500) {
-        throw new EmbeddingProviderError("Gemini embedding service is unavailable.", 502);
+        throw new EmbeddingProviderError(
+          "Gemini embedding service is unavailable.",
+          502,
+          status
+        );
       }
       if (error?.name === "TimeoutError" || error?.name === "AbortError") {
         throw new EmbeddingProviderError("Gemini embedding request timed out.", 504);
       }
-      throw new EmbeddingProviderError("Gemini embedding request failed.");
+      throw new EmbeddingProviderError(
+        "Gemini embedding request failed.",
+        502,
+        status >= 100 && status <= 599 ? status : null
+      );
     }
   }
+  const providerStatus = statusOf(lastError);
   throw new EmbeddingProviderError(
-    lastError ? "Gemini embedding retry limit reached." : "Gemini embedding request failed."
+    lastError ? "Gemini embedding retry limit reached." : "Gemini embedding request failed.",
+    502,
+    providerStatus >= 100 && providerStatus <= 599 ? providerStatus : null
   );
 }
 
@@ -108,7 +120,8 @@ async function requestOpenAIEmbeddings(inputs, config) {
           res.status === 429
             ? "Embedding provider rate limit reached."
             : "Embedding provider is unavailable.",
-          res.status === 429 ? 429 : 502
+          res.status === 429 ? 429 : 502,
+          res.status
         );
         if (attempt < 2) {
           await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
@@ -121,7 +134,8 @@ async function requestOpenAIEmbeddings(inputs, config) {
           res.status === 401 || res.status === 403
             ? "Embedding provider authentication failed."
             : "Embedding provider returned an error.",
-          res.status === 401 || res.status === 403 ? 503 : 502
+          res.status === 401 || res.status === 403 ? 503 : 502,
+          res.status
         );
       }
 

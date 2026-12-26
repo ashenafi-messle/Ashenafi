@@ -10,6 +10,8 @@ const nextConfig = {
     "/api/chat": [
       "../shared/generated/prisma/**/*",
       "../node_modules/@prisma/client-runtime-utils/**/*",
+      "../node_modules/@prisma/adapter-pg/**/*",
+      "../node_modules/pg/**/*",
     ],
   },
   outputFileTracingExcludes: {

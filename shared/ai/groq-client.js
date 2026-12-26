@@ -46,6 +46,7 @@ export async function createGroqChatCompletion({ systemPrompt, messages }) {
           : res.status === 401 || res.status === 403
             ? 503
             : 502;
+      err.providerStatus = res.status;
       throw err;
     }
 
@@ -54,6 +55,7 @@ export async function createGroqChatCompletion({ systemPrompt, messages }) {
     if (!reply) {
       const err = new Error("Empty response from AI provider.");
       err.status = 502;
+      err.providerStatus = res.status;
       throw err;
     }
     return { reply, model };

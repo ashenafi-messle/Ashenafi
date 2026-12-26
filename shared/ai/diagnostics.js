@@ -11,10 +11,28 @@ export class AIStageError extends Error {
 const DEFAULT_STAGE_STATUS = {
   DATABASE_CONNECTION: 503,
   EMBEDDING_GENERATION: 502,
+  KNOWLEDGE_RETRIEVAL: 502,
   VECTOR_RETRIEVAL: 502,
   GROQ_GENERATION: 502,
+  RESPONSE_FORMATTING: 500,
   RESPONSE_SERIALIZATION: 500,
 };
+
+function sanitizeErrorMessage(message) {
+  if (typeof message !== "string" || !message.trim()) return null;
+
+  return message
+    .replace(/(?:postgres(?:ql)?|mysql):\/\/[^\s"'`]+/gi, "[REDACTED_CONNECTION_URL]")
+    .replace(
+      /\b(DATABASE_URL|GEMINI_API_KEY|GROQ_API_KEY|OPENAI_API_KEY|EMBEDDING_API_KEY)\s*[:=]\s*[^\s,;]+/gi,
+      "$1=[REDACTED]"
+    )
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [REDACTED]")
+    .replace(/\b(?:gsk_[A-Za-z0-9]{16,}|AIza[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{16,})\b/g, "[REDACTED]")
+    .replace(/\b(password|secret|token|authorization)\s*[:=]\s*[^\s,;]+/gi, "$1=[REDACTED]")
+    .replace(/[\r\n\t]+/g, " ")
+    .slice(0, 600);
+}
 
 function safeDiagnosticMessage(stage, cause) {
   const status = Number.isInteger(cause?.status) ? cause.status : null;
@@ -35,11 +53,15 @@ function safeDiagnosticMessage(stage, cause) {
   if (stage === "VECTOR_RETRIEVAL") {
     return `PostgreSQL vector retrieval failed${code}.`;
   }
+  if (stage === "KNOWLEDGE_RETRIEVAL") {
+    return `Knowledge retrieval failed${code}.`;
+  }
   if (stage === "GROQ_GENERATION") {
     if (status === 401 || status === 403) return `Groq rejected the request (HTTP ${status}).`;
     if (status) return `Groq chat request failed (HTTP ${status}).`;
     return "Groq chat request failed.";
   }
+  if (stage === "RESPONSE_FORMATTING") return "Chat response formatting failed.";
   if (stage === "RESPONSE_SERIALIZATION") return "Chat response serialization failed.";
   return "Unexpected Portfolio AI request failure.";
 }
@@ -139,7 +161,9 @@ function getSafeStack(error, missingModule) {
   if (typeof error?.stack !== "string") return null;
   const safeLines = [
     `${error.name || "Error"}: ${
-      missingModule ? `Cannot find module '${missingModule}'.` : "Database initialization failed."
+      missingModule
+        ? `Cannot find module '${missingModule}'.`
+        : sanitizeErrorMessage(error.message) || "AI request failed."
     }`,
   ];
 
@@ -168,10 +192,12 @@ function getSafeStack(error, missingModule) {
 
 function getSafeErrorMessage(error) {
   if (!error) return null;
-  const missingModule = getMissingModule(getErrorChain(error));
-  return missingModule
-    ? `Cannot find module '${missingModule}'.`
-    : "Database initialization failed.";
+  const errorChain = getErrorChain(error);
+  const missingModule = getMissingModule(errorChain);
+  if (missingModule) return `Cannot find module '${missingModule}'.`;
+  return sanitizeErrorMessage(
+    errorChain.find((item) => typeof item?.message === "string")?.message
+  );
 }
 
 export function reportAIStageFailure(stage, error, { requestId, status } = {}) {
@@ -194,10 +220,10 @@ export function reportAIStageFailure(stage, error, { requestId, status } = {}) {
         ["MODULE_NOT_FOUND", "ERR_MODULE_NOT_FOUND"].includes(item?.code)
       ) || rootCause;
     const errorMessage =
-      missingModule ||
-      ["MODULE_NOT_FOUND", "ERR_MODULE_NOT_FOUND"].includes(reportedError?.code)
-        ? `Cannot find module '${missingModule || "unidentified module"}'.`
-        : safeDiagnosticMessage(stageError.stage, reportedError);
+      missingModule
+        ? `Cannot find module '${missingModule}'.`
+        : sanitizeErrorMessage(reportedError?.message) ||
+          safeDiagnosticMessage(stageError.stage, reportedError);
     const requireStack = Array.isArray(reportedError?.requireStack)
       ? reportedError.requireStack.map(safeModulePath).filter(Boolean)
       : [];
@@ -206,6 +232,11 @@ export function reportAIStageFailure(stage, error, { requestId, status } = {}) {
       reportedError === cause ? null : getSafeStack(reportedError, missingModule);
     const causeMissingModule = getMissingModule(getErrorChain(cause?.cause));
     const causeStack = getSafeStack(cause?.cause, causeMissingModule);
+    const providerError = errorChain.find(
+      (item) =>
+        Number.isInteger(item?.providerStatus) ||
+        Number.isInteger(item?.response?.status)
+    );
     console.error(
       JSON.stringify({
         event: "portfolio_ai_stage_failure",
@@ -240,9 +271,11 @@ export function reportAIStageFailure(stage, error, { requestId, status } = {}) {
             ? cause.cause.code
             : null,
         causeStack,
-        providerStatus: Number.isInteger(reportedError?.status)
-          ? reportedError.status
-          : null,
+        providerStatus: Number.isInteger(providerError?.providerStatus)
+          ? providerError.providerStatus
+          : Number.isInteger(providerError?.response?.status)
+            ? providerError.response.status
+            : null,
         httpStatus: stageError.status,
       })
     );
@@ -267,7 +300,11 @@ export function publicAIError(stageError) {
       : "The knowledge search service is temporarily unavailable.";
   }
 
-  if (stageError.stage === "DATABASE_CONNECTION" || stageError.stage === "VECTOR_RETRIEVAL") {
+  if (
+    stageError.stage === "DATABASE_CONNECTION" ||
+    stageError.stage === "VECTOR_RETRIEVAL" ||
+    stageError.stage === "KNOWLEDGE_RETRIEVAL"
+  ) {
     return "The knowledge service is temporarily unavailable.";
   }
 

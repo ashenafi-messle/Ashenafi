@@ -18,11 +18,16 @@ export async function generateAssistantResponse({
     requestId,
   });
 
-  const systemPrompt = buildSystemPrompt({
-    hasVerifiedKnowledge: retrieval.hasVerifiedKnowledge,
-    contextText: retrieval.contextText,
-    mode: includeUnpublished ? "admin_preview" : "public",
-  });
+  let systemPrompt;
+  try {
+    systemPrompt = buildSystemPrompt({
+      hasVerifiedKnowledge: retrieval.hasVerifiedKnowledge,
+      contextText: retrieval.contextText,
+      mode: includeUnpublished ? "admin_preview" : "public",
+    });
+  } catch (error) {
+    throw reportAIStageFailure("GROQ_GENERATION", error, { requestId });
+  }
 
   let completion;
   try {
@@ -34,12 +39,18 @@ export async function generateAssistantResponse({
     throw reportAIStageFailure("GROQ_GENERATION", error, { requestId });
   }
   const { reply, model } = completion;
+  let sources;
+  try {
+    sources = formatSources(retrieval.chunks);
+  } catch (error) {
+    throw reportAIStageFailure("RESPONSE_FORMATTING", error, { requestId });
+  }
 
   return {
     reply,
     model,
     grounded: retrieval.hasVerifiedKnowledge,
-    sources: formatSources(retrieval.chunks),
+    sources,
     durationMs: Date.now() - startedAt,
   };
 }

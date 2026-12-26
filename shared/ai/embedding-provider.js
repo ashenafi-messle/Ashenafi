@@ -7,10 +7,11 @@ export class EmbeddingConfigurationError extends Error {
 }
 
 export class EmbeddingProviderError extends Error {
-  constructor(message, status = 502) {
+  constructor(message, status = 502, providerStatus = null) {
     super(message);
     this.name = "EmbeddingProviderError";
     this.status = status;
+    this.providerStatus = providerStatus;
   }
 }
 

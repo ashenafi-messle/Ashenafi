@@ -58,7 +58,7 @@ export async function retrieveKnowledge(
       LIMIT ${limit}
       `;
     } catch (error) {
-      throw reportAIStageFailure("VECTOR_RETRIEVAL", error, { requestId });
+      throw reportAIStageFailure("KNOWLEDGE_RETRIEVAL", error, { requestId });
     }
 
     const chunks = Array.isArray(rows) ? rows : [];
