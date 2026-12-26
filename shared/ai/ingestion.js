@@ -43,31 +43,37 @@ export async function processDocumentIngestion(documentId, { force = false } = {
 
     const vectors = await generateDocumentEmbeddings(chunks.map((chunk) => chunk.content));
 
-    await db.$transaction(async (tx) => {
-      await tx.knowledgeChunk.deleteMany({ where: { documentId } });
-      for (let i = 0; i < chunks.length; i += 1) {
-        await tx.$executeRaw`
-          INSERT INTO "KnowledgeChunk"
-            ("id", "documentId", "chunkIndex", "heading", "content", "tokenCount", "metadata", "embedding", "createdAt")
-          VALUES
-            (${`ck_${documentId}_${i}_${randomUUID()}`}, ${documentId}, ${i},
-             ${chunks[i].heading}, ${chunks[i].content}, ${chunks[i].tokenCount},
-             ${JSON.stringify(chunks[i].metadata)}::jsonb,
-             ${`[${vectors[i].join(",")}]`}::vector,
-             NOW())
-        `;
+    await db.$transaction(
+      async (tx) => {
+        await tx.knowledgeChunk.deleteMany({ where: { documentId } });
+        for (let i = 0; i < chunks.length; i += 1) {
+          await tx.$executeRaw`
+            INSERT INTO "KnowledgeChunk"
+              ("id", "documentId", "chunkIndex", "heading", "content", "tokenCount", "metadata", "embedding", "createdAt")
+            VALUES
+              (${`ck_${documentId}_${i}_${randomUUID()}`}, ${documentId}, ${i},
+               ${chunks[i].heading}, ${chunks[i].content}, ${chunks[i].tokenCount},
+               ${JSON.stringify(chunks[i].metadata)}::jsonb,
+               ${`[${vectors[i].join(",")}]`}::vector,
+               NOW())
+          `;
+        }
+        await tx.knowledgeDocument.update({
+          where: { id: documentId },
+          data: {
+            status:
+              document.status === "APPROVED" || document.status === "PUBLISHED"
+                ? document.status
+                : "NEEDS_REVIEW",
+            processingError: null,
+          },
+        });
+      },
+      {
+        maxWait: 10000,
+        timeout: 25000,
       }
-      await tx.knowledgeDocument.update({
-        where: { id: documentId },
-        data: {
-          status:
-            document.status === "APPROVED" || document.status === "PUBLISHED"
-              ? document.status
-              : "NEEDS_REVIEW",
-          processingError: null,
-        },
-      });
-    });
+    );
     await db.documentProcessingJob.update({
       where: { id: job.id },
       data: { status: "COMPLETED", completedAt: new Date(), attempts: 1 },

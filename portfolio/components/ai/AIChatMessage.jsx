@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Copy, Check, Sparkles, User } from "lucide-react";
+import MarkdownRenderer from "./MarkdownRenderer";
 
 export default function AIChatMessage({ message }) {
   const [copied, setCopied] = useState(false);
@@ -32,7 +33,13 @@ export default function AIChatMessage({ message }) {
           isAssistant ? "ai-bubble-assistant" : "ai-bubble-user"
         }`}
       >
-        <div className="ai-message-content">{message.content}</div>
+        <div className="ai-message-content">
+          {isAssistant ? (
+            <MarkdownRenderer content={message.content} />
+          ) : (
+            message.content
+          )}
+        </div>
 
         {isAssistant && (
           <div className="ai-message-actions">
